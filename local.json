@@ -1,0 +1,75 @@
+{
+  "services": {
+    "CoAuthoring": {
+      "sql": {
+        "type": "postgres",
+        "dbHost": "localhost",
+        "dbPort": "5432",
+        "dbName": "onlyoffice",
+        "dbUser": "onlyoffice",
+        "dbPass": "onlyoffice"
+      },
+      "token": {
+        "enable": {
+          "request": {
+            "inbox": true,
+            "outbox": true
+          },
+          "browser": false
+        },
+        "inbox": {
+          "header": "Authorization",
+          "inBody": false
+        },
+        "outbox": {
+          "header": "Authorization",
+          "inBody": false
+        }
+      },
+      "secret": {
+        "browser": {
+          "string": "0IbYBYXufFlb0nJPVSXNYVXbVgKilQKx"
+        },
+        "inbox": {
+          "string": "0IbYBYXufFlb0nJPVSXNYVXbVgKilQKx"
+        },
+        "outbox": {
+          "string": "0IbYBYXufFlb0nJPVSXNYVXbVgKilQKx"
+        },
+        "session": {
+          "string": "0IbYBYXufFlb0nJPVSXNYVXbVgKilQKx"
+        }
+      },
+      "request-filtering-agent": {
+        "allowPrivateIPAddress": true,
+        "allowMetaIPAddress": true,
+        "allowInternalHostname": true
+      },
+      "plugins": {
+        "uri": "/sdkjs-plugins",
+        "autostart": [
+          "asc.{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}"
+        ]
+      }
+    }
+  },
+  "rabbitmq": {
+    "url": "amqp://guest:guest@localhost"
+  },
+  "wopi": {
+    "enable": false,
+    "privateKey": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCfPk4rG8VWt1A7\nSwQOxTi2zI642fG2KlldB0vuFXcUaeQVNLJ9UtdaBfQfV3oNccRJZbTVOnwV91qf\npqiJe+BeyPFe2wKpAVIOxlcOdDuUifUs2Fr+WcC8t/WRM+vXwq4bPrLXL778miTd\nmEBaCtpJlgLKbaXxEEgq/3EH2ookVSjaRIqppr3ZrsAS44oIyU8bk0Kg2kItvGXt\nFoPIqVkfjomAkjGpnk1e0tTxP9I8tbSkT2PwA28y8CxhbMl/3MZK4fzIn5m3l58z\nCt+2nre4zeN9TEkIWs7N0ntes4Oi4B7YvqhaUbH+yKzYNmDnWi1Q4O+ej2MJpdD5\nW00qTSd1AgMBAAECggEAAw+D5rKbJMMgZaNX3QWckdbb2Pp6kze8WlwtJDka/gEM\nnMogf0wiTqnV1IX7FvSpNlS5sjqniK+/LCZcQuUAncT0iENi77PSZSCzkT5Z25oz\nMVaozEHi9HDMskSMAEYCA3M9ck+9A5N3qR90Zsain2g+SxaEal4XvpieQYcvwVCV\nIW28WGZq/Wm4nCxU6jhJE2aho3m7y3LbtZTbob411j6ApJn73dxmBvkcX+06SUie\nuWbeRI1umsZhAFcccHE8kAq8QRLC5RuP+zfKXXCz2W9WLB96Gfs/D/kD+rVBLFf4\nYijHNl5ZHss8yOQtvaoywoGAXDcyi8hoPyEmbP142QKBgQDRXl0yJbok7dXEnIto\nuvdq7lY7cRRINQOjwwfVn8nl9vb/XRuHtlvMc8C+qa/0Nnkd68HDpGj+QV0iFND/\nw6nncalTtbWNUwYhtwIpaA/PFCV0GMW4QLZbTyREKv7M+N7owhxZ0gphCo4a1q9t\nM0+NNaowPPiTuiGG+Ypp3o5bcwKBgQDCte9woe4Fpd6/5OCl8pso726R2vJuTys7\nNJd/iVJTHfRcjRoN5OXZahEpqTKT8P81fKPOQ4jj2ofJHdc4JORg59Wp2CzMcJai\nZY+/Z948L+uVd7OOxrfUzUcPqswRy/9wBqBm7o549phO/f+MKhhcAAIN+GawycEX\nm90XYL2HdwKBgDn/xRt+Pgm65QwZPbleienSaor+8VprbT2xanswT7Ln7lahiV3Y\nE6gYrN1kjny9lmHGjJ/Q7ND6dH1bfOZNYsTdxMWOweOLi1hNpUipLi/0ace2kRdQ\nvfOfgfFsY7eOfdnG5CmxuPRXAzTGIkTDAReiNSo1ybrKxjzo5gIcCB2nAoGBAJZR\nZMe8i4hatKvKo9AZisXAiskZkd2tSv/LK0ZvmlnGn1cwK7QcSYJei19xWzWxcSU2\n0zMzGiRmGjweyH90o8dYU7BqzrMKHJDE/YPUSVKH4EUlAz8vlM45qCmlPyRiLBKt\nWvn8I4upPI6HMtlfyiyEaRGl+olzSJnUX4xjyA4jAoGAOOK39nnN8+SbBwrfR7JW\noD5gFSECZZlCgfOswagrGRRZk46LR1SKFiahfPoIpSU3TL5f22Np6a/AKWVNR5nA\nQk1NFnqDtHbE+fQIi0RV4N0mG01bWPziA/6NghlF8kmVEE5aDjkYQ0ZLp0vx/LJ4\n3Y/F6Tsaq/nEPDfd/Q7+xaM=\n-----END PRIVATE KEY-----\n",
+    "privateKeyOld": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCfPk4rG8VWt1A7\nSwQOxTi2zI642fG2KlldB0vuFXcUaeQVNLJ9UtdaBfQfV3oNccRJZbTVOnwV91qf\npqiJe+BeyPFe2wKpAVIOxlcOdDuUifUs2Fr+WcC8t/WRM+vXwq4bPrLXL778miTd\nmEBaCtpJlgLKbaXxEEgq/3EH2ookVSjaRIqppr3ZrsAS44oIyU8bk0Kg2kItvGXt\nFoPIqVkfjomAkjGpnk1e0tTxP9I8tbSkT2PwA28y8CxhbMl/3MZK4fzIn5m3l58z\nCt+2nre4zeN9TEkIWs7N0ntes4Oi4B7YvqhaUbH+yKzYNmDnWi1Q4O+ej2MJpdD5\nW00qTSd1AgMBAAECggEAAw+D5rKbJMMgZaNX3QWckdbb2Pp6kze8WlwtJDka/gEM\nnMogf0wiTqnV1IX7FvSpNlS5sjqniK+/LCZcQuUAncT0iENi77PSZSCzkT5Z25oz\nMVaozEHi9HDMskSMAEYCA3M9ck+9A5N3qR90Zsain2g+SxaEal4XvpieQYcvwVCV\nIW28WGZq/Wm4nCxU6jhJE2aho3m7y3LbtZTbob411j6ApJn73dxmBvkcX+06SUie\nuWbeRI1umsZhAFcccHE8kAq8QRLC5RuP+zfKXXCz2W9WLB96Gfs/D/kD+rVBLFf4\nYijHNl5ZHss8yOQtvaoywoGAXDcyi8hoPyEmbP142QKBgQDRXl0yJbok7dXEnIto\nuvdq7lY7cRRINQOjwwfVn8nl9vb/XRuHtlvMc8C+qa/0Nnkd68HDpGj+QV0iFND/\nw6nncalTtbWNUwYhtwIpaA/PFCV0GMW4QLZbTyREKv7M+N7owhxZ0gphCo4a1q9t\nM0+NNaowPPiTuiGG+Ypp3o5bcwKBgQDCte9woe4Fpd6/5OCl8pso726R2vJuTys7\nNJd/iVJTHfRcjRoN5OXZahEpqTKT8P81fKPOQ4jj2ofJHdc4JORg59Wp2CzMcJai\nZY+/Z948L+uVd7OOxrfUzUcPqswRy/9wBqBm7o549phO/f+MKhhcAAIN+GawycEX\nm90XYL2HdwKBgDn/xRt+Pgm65QwZPbleienSaor+8VprbT2xanswT7Ln7lahiV3Y\nE6gYrN1kjny9lmHGjJ/Q7ND6dH1bfOZNYsTdxMWOweOLi1hNpUipLi/0ace2kRdQ\nvfOfgfFsY7eOfdnG5CmxuPRXAzTGIkTDAReiNSo1ybrKxjzo5gIcCB2nAoGBAJZR\nZMe8i4hatKvKo9AZisXAiskZkd2tSv/LK0ZvmlnGn1cwK7QcSYJei19xWzWxcSU2\n0zMzGiRmGjweyH90o8dYU7BqzrMKHJDE/YPUSVKH4EUlAz8vlM45qCmlPyRiLBKt\nWvn8I4upPI6HMtlfyiyEaRGl+olzSJnUX4xjyA4jAoGAOOK39nnN8+SbBwrfR7JW\noD5gFSECZZlCgfOswagrGRRZk46LR1SKFiahfPoIpSU3TL5f22Np6a/AKWVNR5nA\nQk1NFnqDtHbE+fQIi0RV4N0mG01bWPziA/6NghlF8kmVEE5aDjkYQ0ZLp0vx/LJ4\n3Y/F6Tsaq/nEPDfd/Q7+xaM=\n-----END PRIVATE KEY-----\n",
+    "publicKey": "BgIAAACkAABSU0ExAAgAAAEAAQB1J00qTVv50KUJY4+e7+BQLVrnYDbYrMj+sVFaqL7YHuCig7Nee9LNzloISUx94824t5623wozn5e3mZ/I/OFKxtx/yWxhLPAybwPwY0+ktLU80j/x1NJeTZ6pMZKAiY4fWanIgxbtZbwtQtqgQpMbT8kIiuMSwK7ZvaapikTaKFUkitoHcf8qSBDxpW3KApZJ2gpaQJjdJJr8vi/Xsj4brsLX6zOR9be8wFn+Wtgs9YmUO3QOV8YOUgGpAtte8che4HuJqKafWvcVfDrVtGVJxHENelcf9AVa11J9sjQV5GkUdxXuSwddWSq28dm4jsy2OMUOBEs7ULdWxRsrTj6f",
+    "publicKeyOld": "BgIAAACkAABSU0ExAAgAAAEAAQB1J00qTVv50KUJY4+e7+BQLVrnYDbYrMj+sVFaqL7YHuCig7Nee9LNzloISUx94824t5623wozn5e3mZ/I/OFKxtx/yWxhLPAybwPwY0+ktLU80j/x1NJeTZ6pMZKAiY4fWanIgxbtZbwtQtqgQpMbT8kIiuMSwK7ZvaapikTaKFUkitoHcf8qSBDxpW3KApZJ2gpaQJjdJJr8vi/Xsj4brsLX6zOR9be8wFn+Wtgs9YmUO3QOV8YOUgGpAtte8che4HuJqKafWvcVfDrVtGVJxHENelcf9AVa11J9sjQV5GkUdxXuSwddWSq28dm4jsy2OMUOBEs7ULdWxRsrTj6f",
+    "modulus": "nz5OKxvFVrdQO0sEDsU4tsyOuNnxtipZXQdL7hV3FGnkFTSyfVLXWgX0H1d6DXHESWW01Tp8Ffdan6aoiXvgXsjxXtsCqQFSDsZXDnQ7lIn1LNha/lnAvLf1kTPr18KuGz6y1y++/Jok3ZhAWgraSZYCym2l8RBIKv9xB9qKJFUo2kSKqaa92a7AEuOKCMlPG5NCoNpCLbxl7RaDyKlZH46JgJIxqZ5NXtLU8T/SPLW0pE9j8ANvMvAsYWzJf9zGSuH8yJ+Zt5efMwrftp63uM3jfUxJCFrOzdJ7XrODouAe2L6oWlGx/sis2DZg51otUODvno9jCaXQ+VtNKk0ndQ==",
+    "modulusOld": "nz5OKxvFVrdQO0sEDsU4tsyOuNnxtipZXQdL7hV3FGnkFTSyfVLXWgX0H1d6DXHESWW01Tp8Ffdan6aoiXvgXsjxXtsCqQFSDsZXDnQ7lIn1LNha/lnAvLf1kTPr18KuGz6y1y++/Jok3ZhAWgraSZYCym2l8RBIKv9xB9qKJFUo2kSKqaa92a7AEuOKCMlPG5NCoNpCLbxl7RaDyKlZH46JgJIxqZ5NXtLU8T/SPLW0pE9j8ANvMvAsYWzJf9zGSuH8yJ+Zt5efMwrftp63uM3jfUxJCFrOzdJ7XrODouAe2L6oWlGx/sis2DZg51otUODvno9jCaXQ+VtNKk0ndQ==",
+    "exponent": 65537,
+    "exponentOld": 65537
+  },
+  "storage": {
+    "fs": {
+      "secretString": "Xe92hoZCOxmgahnWaU4F"
+    }
+  }
+}

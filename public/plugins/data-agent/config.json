@@ -1,0 +1,18 @@
+{
+  "guid": "asc.zw.dataagent",
+  "name": "data-agent",
+  "version": "1.0.0",
+  "variations": [
+    {
+      "description": "data-agent",
+      "url": "index.html",
+      "icons": ["icon.png", "icon@2x.png"],
+      "isVisual": false,
+      "isSystem": true,
+      "isModal": false,
+      "isInsideMode": true,
+      "initDataType": "none",
+      "EditorsSupport": ["word"]
+    }
+  ]
+}
