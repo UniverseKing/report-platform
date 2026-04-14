@@ -1,25 +1,10 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <script>
-    // 监听全局错误，捕获 SDK 初始化失败的原因
-    window.onerror = function(msg, url, line) {
-        console.error("🚨 [SDK-Load-Error] 错误信息:", msg);
-        console.error("🔗 [SDK-Load-Error] 错误源:", url);
-    };
-
-    // 监控 Script 加载状态
-    window.addEventListener('error', function(e) {
-        if (e.target.tagName === 'SCRIPT') {
-            console.error("❌ [Script-Execute-Fail] 脚本执行失败:", e.target.src);
-        }
-    }, true);
-</script>
     <meta charset="UTF-8">
-    <!-- <script type="text/javascript" src="plugins-sdk.js"></script> -->
-     <!-- <script src="http://192.168.2.91:8080/sdkjs/plugins/v1/plugins.js"></script> -->
-      <script src="http://192.166.0.84:8080/9.3.1-4f4b5cb2b2f649a37386503d458bf007/sdkjs-plugins/v1/plugins.js"></script>
-      
+    <!-- ✅ 使用 Vite Proxy 相对路径，请求 Docker 内部的 SDK -->
+    <!-- 路径通常是 /sdkjs/plugins/v1/plugins.js -->
+    <script src="/onlyoffice-proxy/9.3.1-4f4b5cb2b2f649a37386503d458bf007/sdkjs-plugins/v1/plugins.js"></script>
     <script type="text/javascript" src="plugin.js"></script>
 </head>
 <body></body>
