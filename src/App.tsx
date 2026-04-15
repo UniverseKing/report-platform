@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
     Layout, Card, List, Tag, Empty, Typography,
     Form, Select, InputNumber, Input, Switch, Checkbox, Button, Divider, Badge, Space, message
@@ -190,6 +190,8 @@ const App = () => {
             send('updateControl', {
                 internalId: activeTag.internalId,
                 code: activeTag.code,
+                name: activeIndicator?.name,
+                type: activeIndicator?.type,
                 config: values,
             });
             setTimeout(() => setSyncing(false), 5000);

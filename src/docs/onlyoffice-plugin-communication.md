@@ -166,7 +166,7 @@ plugin.js: handleAction → insertAction(data)
     ↓
 executeMethod("InsertAndReplaceContentControls", [{
     Props: { Tag: "tag_JK4816", Lock: 0 },
-    Script: "var p = Api.CreateParagraph(); p.AddText(' [受理总量] '); Api.GetDocument().InsertContent([p]);"
+    Script: "var p = Api.CreateParagraph(); var run = Api.CreateRun(); run.AddText('[指标] 受理总量'); run.SetBold(true); run.SetColor(22, 119, 255); p.AddElement(run); Api.GetDocument().InsertContent([p]);"
 }])
     ↓  C++ 原子化执行
 文档中光标处出现 [受理总量] ContentControl
@@ -177,6 +177,12 @@ useConnector: onInsertConfirmed(data)
     ↓
 App.jsx: message.success('已插入「受理总量」指标标签')  + setInserting(false)
 ```
+
+当前实现会根据指标类型生成不同的可视化样式：
+
+- `normal`：蓝色文本 + 浅蓝底标签前缀 `[指标]`
+- `chart`：绿色文本 + 浅绿底标签前缀 `[图表]`
+- `ai_generate`：紫色文本 + 浅紫底标签前缀 `[AI]`
 
 ### 5.2 Phase 2 — 点击文档标签联动配置面板（B → A）
 

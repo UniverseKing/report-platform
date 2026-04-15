@@ -8,8 +8,11 @@ const Editor: React.FC<EditorProps> = ({ onReady }) => {
     const editorInstanceRef = useRef<any>(null);
 
     useEffect(() => {
-        // 使用环境变量，如果不存在则回退到当前页面的 origin
-        const appUrl = import.meta.env.VITE_APP_URL || window.location.origin;
+        // 文档地址和插件配置地址都需要被 OnlyOffice 编辑器侧访问，
+        // 因此优先使用显式配置的宿主地址；未配置时再回退到当前页面 origin。
+        const currentOrigin = window.location.origin;
+        const envAppUrl = import.meta.env.VITE_APP_URL;
+        const appUrl = envAppUrl || currentOrigin;
 
         const config = {
             documentType: "word",
@@ -23,15 +26,21 @@ const Editor: React.FC<EditorProps> = ({ onReady }) => {
                 lang: "zh",
                 region: "zh-cn",
                 mode: "edit",
-                // 🚀 界面深度定制
                 customization: {
-                    chat: false,           // 隐藏聊天
-                    help: false,           // 隐藏帮助
-                    feedback: false,       // 隐藏反馈
-                    compactHeader: true,   // 开启紧凑模式（隐藏顶部Logo栏，增加编辑视野）
-                    toolbarNoTabs: false,  // 是否隐藏页签（默认显示以保证功能完整）
-                    hideRightMenu: false,  // 是否隐藏右侧边栏（包含样式、搜索等）
-                    autosave: true,        // 开启自动保存提示
+                    chat: false,
+                    help: false,
+                    feedback: false,
+                    compactHeader: true,
+                    toolbarNoTabs: false,
+                    hideRightMenu: false,
+                    autosave: true,
+                    // 兼容不同版本 OnlyOffice 的拼写检查开关，避免标签文本出现红色下划线。
+                    spellcheck: false,
+                    features: {
+                        spellcheck: {
+                            mode: false,
+                        }
+                    }
                 },
                 user: {
                     id: "admin",
@@ -56,7 +65,6 @@ const Editor: React.FC<EditorProps> = ({ onReady }) => {
         };
 
         try {
-            // 初始化
             editorInstanceRef.current = new (window as any).DocsAPI.DocEditor("editor-container", config);
         } catch (err) {
             console.error("OnlyOffice 初始化脚本报错:", err);
