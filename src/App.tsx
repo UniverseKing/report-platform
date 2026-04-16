@@ -1,12 +1,12 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import {
-    Layout, Card, List, Tag, Empty, Typography,
-    Form, Select, InputNumber, Input, Switch, Checkbox, Button, Divider, Badge, Space, message, Modal
+    Layout, Card, List, Tag, Empty, Typography, Form, Select, InputNumber, Input, Switch,
+    Checkbox, Button, Divider, Badge, Space, message, Modal, Tabs
 } from 'antd';
 import {
-    BuildOutlined, SettingOutlined, CheckCircleOutlined,
-    TagOutlined, SyncOutlined, CheckOutlined, DeleteOutlined,
-    CodeOutlined, ReloadOutlined, DatabaseOutlined
+    BuildOutlined, SettingOutlined, CheckCircleOutlined, TagOutlined, SyncOutlined, CheckOutlined,
+    DeleteOutlined, CodeOutlined, ReloadOutlined, DatabaseOutlined, EyeOutlined, SaveOutlined,
+    SearchOutlined, BarsOutlined
 } from '@ant-design/icons';
 import Editor from './components/Editor';
 import { useConnector, type TagData, type PluginError, type IndicatorType } from './hooks/useConnector';
@@ -14,7 +14,7 @@ import './App.css';
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
-const { TextArea } = Input;
+const { TextArea, Search } = Input;
 
 interface Indicator {
     id: string;
@@ -25,6 +25,7 @@ interface Indicator {
 }
 
 type InputType = 'select' | 'multiselect' | 'text' | 'textarea' | 'number' | 'switch' | 'color';
+type ConvertAction = 'export' | 'preview' | 'save';
 
 interface ParamOption {
     label: string;
@@ -105,12 +106,20 @@ const PARAM_DEFINITIONS: Record<string, ParamDef[]> = {
     ]
 };
 
+const TYPE_META: Record<IndicatorType, { label: string; color: string; panelTitle: string; accent: string }> = {
+    normal: { label: '基础指标', color: 'blue', panelTitle: '基础指标', accent: '#1677ff' },
+    chart: { label: '图表指标', color: 'green', panelTitle: '图表指标', accent: '#52c41a' },
+    ai_generate: { label: 'AI 研判', color: 'purple', panelTitle: 'AI 指标', accent: '#722ed1' },
+    condition: { label: '条件逻辑', color: 'orange', panelTitle: '条件逻辑', accent: '#fa8c16' },
+    date: { label: '日期函数', color: 'cyan', panelTitle: '日期函数', accent: '#13c2c2' },
+};
+
 const renderFormControl = (paramDef: ParamDef) => {
     switch (paramDef.inputType) {
         case 'select':
             return <Select options={paramDef.options} />;
         case 'multiselect':
-            return <Checkbox.Group options={paramDef.options} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }} />;
+            return <Checkbox.Group options={paramDef.options} className="panel-checkbox-group" />;
         case 'text':
             return <Input />;
         case 'textarea':
@@ -139,6 +148,8 @@ const App = () => {
     const [knownTags, setKnownTags] = useState<TagData[]>([]);
     const [rawModalOpen, setRawModalOpen] = useState(false);
     const [importModalOpen, setImportModalOpen] = useState(false);
+    const [indicatorKeyword, setIndicatorKeyword] = useState('');
+    const [pendingConvertAction, setPendingConvertAction] = useState<ConvertAction>('export');
 
     const activeTagRef = useRef<TagData | null>(null);
 
@@ -189,7 +200,7 @@ const App = () => {
         activeTagRef.current = updated;
         setActiveTag(updated);
         messageApi.success('参数已同步至文档标签');
-        setTimeout(() => setSyncDone(false), 2000);
+        setTimeout(() => setSyncDone(false), 1800);
     }, [messageApi]);
 
     const handleRemoveDone = useCallback(() => {
@@ -206,17 +217,26 @@ const App = () => {
         if (data.tags) {
             setKnownTags(data.tags);
         }
+
         if (typeof data.content === 'string') {
             setRawTemplate(data.content);
             setRawModalOpen(true);
-            messageApi.success('已生成原始模板语法');
+
+            if (pendingConvertAction === 'preview') {
+                messageApi.success('预览前模板转换完成，可继续对接后端预览接口');
+            } else if (pendingConvertAction === 'save') {
+                messageApi.success('保存前模板转换完成，可继续对接后端保存接口');
+            } else {
+                messageApi.success('已生成原始模板语法');
+            }
             return;
         }
+
         if (data.inserted) {
             messageApi.success(`已根据原始语法插入 ${data.inserted.length} 个标签`);
             setImportModalOpen(false);
         }
-    }, [messageApi]);
+    }, [messageApi, pendingConvertAction]);
 
     const handlePluginError = useCallback((error: PluginError) => {
         setInserting(false);
@@ -237,6 +257,40 @@ const App = () => {
         onConvertDone: handleConvertDone,
         onError: handlePluginError,
     });
+
+    const filteredIndicators = useMemo(() => {
+        const keyword = indicatorKeyword.trim().toLowerCase();
+        if (!keyword) return MOCK_INDICATORS;
+        return MOCK_INDICATORS.filter((item) =>
+            item.name.toLowerCase().includes(keyword) ||
+            item.code.toLowerCase().includes(keyword) ||
+            TYPE_META[item.type].label.toLowerCase().includes(keyword)
+        );
+    }, [indicatorKeyword]);
+
+    const groupedIndicators = useMemo(() => {
+        return (['normal', 'chart', 'ai_generate'] as IndicatorType[]).map((type) => ({
+            type,
+            items: filteredIndicators.filter((item) => item.type === type),
+        })).filter((group) => group.items.length > 0);
+    }, [filteredIndicators]);
+
+    const currentRawExpression = useMemo(() => {
+        if (activeTag?.rawExpression) {
+            return activeTag.rawExpression;
+        }
+
+        if (!activeTag) {
+            return '未选中标签';
+        }
+
+        const params = activeTag.paramValues || {};
+        if (activeTag.type === 'chart') {
+            return `{{put("${activeTag.code}",data("${String(params.dataSource || '')}"))}}`;
+        }
+
+        return `{{${activeTag.code}.get("${String(activeTag.field || params.field || params.timeDimension || 'value')}")}}`;
+    }, [activeTag]);
 
     const handleInsert = (item: Indicator) => {
         if (!isReady) {
@@ -273,7 +327,8 @@ const App = () => {
         }
     };
 
-    const handleExportRaw = () => {
+    const triggerConvert = (action: ConvertAction) => {
+        setPendingConvertAction(action);
         send('convertToRaw');
     };
 
@@ -297,162 +352,274 @@ const App = () => {
     };
 
     const activeIndicator = activeTag ? INDICATOR_MAP[activeTag.code] : null;
+    const selectedMeta = activeIndicator ? TYPE_META[activeIndicator.type] : null;
 
     return (
-        <Layout style={{ height: '100vh' }}>
+        <Layout className="editor-shell">
             {contextHolder}
-            <Header style={{ background: '#001529', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px', gap: 14 }}>
-                <Space size={16}>
-                    <Title level={4} style={{ color: '#fff', margin: 0 }}>
-                        数据研判分析系统 — 模板编辑器
-                    </Title>
-                    <Badge
-                        status={isReady ? 'success' : 'processing'}
-                        text={<Text style={{ color: isReady ? '#73d13d' : '#faad14', fontSize: 12 }}>{isReady ? '插件已就绪' : '插件连接中…'}</Text>}
-                    />
-                </Space>
 
-                <Space>
-                    <Button icon={<DatabaseOutlined />} onClick={handleGetDocTags} disabled={!isReady}>
-                        读取标签
-                    </Button>
-                    <Button icon={<CodeOutlined />} onClick={handleExportRaw} disabled={!isReady}>
-                        导出模板语法
-                    </Button>
-                    <Button icon={<ReloadOutlined />} onClick={() => setImportModalOpen(true)} disabled={!isReady}>
-                        导入模板语法
-                    </Button>
-                </Space>
+            <Header className="editor-header">
+                <div className="editor-header__brand">
+                    <div className="editor-header__brand-mark">
+                        <BarsOutlined />
+                    </div>
+                    <div className="editor-header__brand-copy">
+                        <Title level={4} className="editor-header__title">
+                            制式报告模板编辑器
+                        </Title>
+                        <div className="editor-header__meta">
+                            <Text className="editor-header__subtitle">产品前端负责交互布局，插件仅负责文档操作</Text>
+                            <Badge
+                                className="editor-header__status"
+                                status={isReady ? 'success' : 'processing'}
+                                text={<Text className="editor-header__status-text">{isReady ? '插件已就绪' : '插件连接中…'}</Text>}
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <div className="editor-header__actions">
+                    <div className="editor-toolbar__group editor-toolbar__group--actions">
+                        <Button icon={<DatabaseOutlined />} onClick={handleGetDocTags} disabled={!isReady}>
+                            读取标签
+                        </Button>
+                        <Button icon={<ReloadOutlined />} onClick={() => setImportModalOpen(true)} disabled={!isReady}>
+                            导入模板
+                        </Button>
+                        <Button icon={<EyeOutlined />} type="default" onClick={() => triggerConvert('preview')} disabled={!isReady}>
+                            预览报告
+                        </Button>
+                        <Button icon={<SaveOutlined />} type="primary" onClick={() => triggerConvert('save')} disabled={!isReady}>
+                            保存模板
+                        </Button>
+                    </div>
+                </div>
             </Header>
 
-            <Layout style={{ flex: 1, overflow: 'hidden' }}>
-                <Sider width={260} theme="light" style={{ borderRight: '1px solid #f0f0f0', padding: '16px 12px', overflowY: 'auto' }}>
-                    <Space align="center" style={{ marginBottom: 4 }}>
-                        <BuildOutlined style={{ color: '#1677ff' }} />
-                        <Text strong>指标库</Text>
-                    </Space>
-                    <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 16 }}>点击指标插入至文档光标处</Text>
+            <Layout className="editor-layout">
+                <Sider width={280} theme="light" className="indicator-panel">
+                    <div className="indicator-panel__header">
+                        <Space align="center">
+                            <BuildOutlined className="indicator-panel__icon" />
+                            <Text strong className="indicator-panel__title">指标库面板</Text>
+                        </Space>
+                        <Text className="indicator-panel__hint">搜索、分类查看并插入文档标签</Text>
+                    </div>
 
-                    {(['normal', 'chart', 'ai_generate'] as IndicatorType[]).map((type) => {
-                        const items = MOCK_INDICATORS.filter((item) => item.type === type);
-                        if (items.length === 0) return null;
+                    <div className="indicator-panel__search">
+                        <Search
+                            allowClear
+                            placeholder="搜索指标名称 / 指标编码"
+                            prefix={<SearchOutlined />}
+                            value={indicatorKeyword}
+                            onChange={(event) => setIndicatorKeyword(event.target.value)}
+                        />
+                    </div>
 
-                        let typeName = '基础指标';
-                        if (type === 'chart') typeName = '图表指标';
-                        if (type === 'ai_generate') typeName = 'AI 研判';
+                    <div className="indicator-panel__stats">
+                        <div className="indicator-stat">
+                            <span className="indicator-stat__value">{filteredIndicators.length}</span>
+                            <span className="indicator-stat__label">可见指标</span>
+                        </div>
+                        <div className="indicator-stat">
+                            <span className="indicator-stat__value">{groupedIndicators.length}</span>
+                            <span className="indicator-stat__label">分类分组</span>
+                        </div>
+                    </div>
 
-                        return (
-                            <div key={type}>
-                                <Divider orientation="left" plain style={{ fontSize: 11, color: '#999', margin: '8px 0' }}>{typeName}</Divider>
+                    <div className="indicator-panel__body">
+                        {groupedIndicators.length > 0 ? groupedIndicators.map(({ type, items }) => (
+                            <section key={type} className="indicator-section">
+                                <div className="indicator-section__header">
+                                    <span>{TYPE_META[type].panelTitle}</span>
+                                    <Tag color={TYPE_META[type].color}>{items.length}</Tag>
+                                </div>
+
                                 <List
                                     dataSource={items}
+                                    split={false}
                                     renderItem={(item) => (
-                                        <List.Item style={{ padding: '4px 0', cursor: 'pointer' }} onMouseDown={(event) => event.preventDefault()}>
-                                            <Card size="small" hoverable style={{ width: '100%', transition: 'box-shadow 0.2s' }} bodyStyle={{ padding: '8px 12px' }} onClick={() => handleInsert(item)}>
-                                                <Space>
-                                                    {inserting
-                                                        ? <SyncOutlined spin style={{ color: '#1677ff' }} />
-                                                        : <TagOutlined style={{ color: type === 'ai_generate' ? '#722ed1' : type === 'chart' ? '#52c41a' : '#1677ff' }} />
-                                                    }
-                                                    <Text strong style={{ fontSize: 13 }}>{item.name}</Text>
-                                                </Space>
-                                                <div style={{ marginTop: 2 }}>
-                                                    <Text type="secondary" style={{ fontSize: 11 }}>{item.code}</Text>
+                                        <List.Item className="indicator-list-item" onMouseDown={(event) => event.preventDefault()}>
+                                            <Card
+                                                size="small"
+                                                hoverable
+                                                className="indicator-card"
+                                                bodyStyle={{ padding: 12 }}
+                                                onClick={() => handleInsert(item)}
+                                            >
+                                                <div className="indicator-card__row">
+                                                    <div className="indicator-card__main">
+                                                        <span className="indicator-card__mark" style={{ color: TYPE_META[item.type].accent }}>
+                                                            {inserting ? <SyncOutlined spin /> : <TagOutlined />}
+                                                        </span>
+                                                        <div className="indicator-card__copy">
+                                                            <Text strong className="indicator-card__name">{item.name}</Text>
+                                                            <Text type="secondary" className="indicator-card__code">{item.code}</Text>
+                                                        </div>
+                                                    </div>
+                                                    <Tag bordered={false} color={TYPE_META[item.type].color} className="indicator-card__tag">
+                                                        {TYPE_META[item.type].label}
+                                                    </Tag>
                                                 </div>
+                                                {/* <div className="indicator-card__foot">
+                                                    <Button type="link" size="small" className="indicator-card__action" onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        handleInsert(item);
+                                                    }}>
+                                                        插入
+                                                    </Button>
+                                                </div> */}
                                             </Card>
                                         </List.Item>
                                     )}
                                 />
-                            </div>
-                        );
-                    })}
+                            </section>
+                        )) : (
+                            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未找到匹配指标" className="indicator-panel__empty" />
+                        )}
+                    </div>
                 </Sider>
 
-                <Content style={{ position: 'relative', overflow: 'hidden' }}>
-                    <Editor onReady={initConnector} />
+                <Content className="editor-content">
+                    <div className="editor-content__canvas">
+                        <Editor onReady={initConnector} />
+                    </div>
                 </Content>
 
-                <Sider width={360} theme="light" style={{ borderLeft: '1px solid #f0f0f0', padding: '16px', overflowY: 'auto' }}>
-                    <Space align="center" style={{ marginBottom: 16 }}>
-                        <SettingOutlined style={{ color: '#1677ff' }} />
-                        <Text strong>参数配置</Text>
-                    </Space>
+                <Sider width={340} theme="light" className="config-panel">
+                    <div className="config-panel__header">
+                        <Space align="center">
+                            <SettingOutlined className="config-panel__icon" />
+                            <Text strong className="config-panel__title">参数配置面板</Text>
+                        </Space>
+                        <Text className="config-panel__hint">按标签联动表单、表达式与调试信息</Text>
+                    </div>
 
-                    {activeTag && activeIndicator ? (
+                    {activeTag && activeIndicator && selectedMeta ? (
                         <>
-                            <Card size="small" style={{ marginBottom: 16, background: '#f6ffed', borderColor: '#b7eb8f' }} bodyStyle={{ padding: '10px 12px' }}>
-                                <Space>
-                                    <CheckCircleOutlined style={{ color: '#52c41a' }} />
-                                    <Text strong style={{ fontSize: 13 }}>{activeIndicator.name}</Text>
-                                    <Tag color={activeIndicator.type === 'ai_generate' ? 'purple' : activeIndicator.type === 'chart' ? 'green' : 'blue'} style={{ margin: 0 }}>
-                                        {activeIndicator.code}
-                                    </Tag>
+                            <Card className="config-panel__summary" bodyStyle={{ padding: 14 }}>
+                                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                                    <Space align="center">
+                                        <CheckCircleOutlined style={{ color: selectedMeta.accent }} />
+                                        <Text strong>{activeIndicator.name}</Text>
+                                        <Tag color={selectedMeta.color}>{activeIndicator.code}</Tag>
+                                    </Space>
+                                    <Text type="secondary">
+                                        当前选中标签已与右侧面板联动，参数保存后将回写到文档 Tag 元数据。
+                                    </Text>
                                 </Space>
                             </Card>
 
-                            <Form form={form} layout="vertical" size="small" onFinish={handleSave}>
-                                {currentParamsDef.length > 0 ? currentParamsDef.map((paramDef) => (
-                                    <Form.Item
-                                        key={paramDef.key}
-                                        label={paramDef.label}
-                                        name={paramDef.key}
-                                        valuePropName={paramDef.inputType === 'switch' ? 'checked' : 'value'}
-                                        rules={[{ required: paramDef.required, message: `请填写/选择${paramDef.label}` }]}
-                                    >
-                                        {renderFormControl(paramDef)}
-                                    </Form.Item>
-                                )) : (
-                                    <Empty description="该指标暂无配置参数" style={{ margin: '40px 0' }} />
-                                )}
+                            <Tabs
+                                defaultActiveKey="params"
+                                className="config-panel__tabs"
+                                items={[
+                                    {
+                                        key: 'params',
+                                        label: '参数配置',
+                                        children: (
+                                            <Form form={form} layout="vertical" size="small" onFinish={handleSave}>
+                                                {currentParamsDef.length > 0 ? currentParamsDef.map((paramDef) => (
+                                                    <Form.Item
+                                                        key={paramDef.key}
+                                                        label={paramDef.label}
+                                                        name={paramDef.key}
+                                                        valuePropName={paramDef.inputType === 'switch' ? 'checked' : 'value'}
+                                                        rules={[{ required: paramDef.required, message: `请填写/选择${paramDef.label}` }]}
+                                                    >
+                                                        {renderFormControl(paramDef)}
+                                                    </Form.Item>
+                                                )) : (
+                                                    <Empty description="该指标暂无配置参数" style={{ margin: '40px 0' }} />
+                                                )}
 
-                                <Divider style={{ margin: '16px 0' }} />
+                                                <Divider style={{ margin: '12px 0 16px' }} />
 
-                                <Space direction="vertical" style={{ width: '100%' }}>
-                                    <Button
-                                        type="primary"
-                                        htmlType="submit"
-                                        block
-                                        loading={syncing}
-                                        icon={syncDone ? <CheckOutlined /> : <SyncOutlined />}
-                                        style={syncDone ? { background: '#52c41a', borderColor: '#52c41a' } : {}}
-                                    >
-                                        {syncing ? '同步中…' : syncDone ? '已同步' : '同步至文档'}
-                                    </Button>
-                                    <Button danger block icon={<DeleteOutlined />} onClick={handleRemoveCurrent}>
-                                        删除当前标签
-                                    </Button>
-                                </Space>
-                            </Form>
-
-                            <Card size="small" style={{ marginTop: 16, background: '#fafafa', fontSize: 11 }} bodyStyle={{ padding: '8px 10px' }}>
-                                <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 4 }}>当前标签元数据：</Text>
-                                <pre style={{ margin: 0, fontSize: 10, color: '#666', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                                    {JSON.stringify(activeTag, null, 2)}
-                                </pre>
-                            </Card>
+                                                <Space direction="vertical" style={{ width: '100%' }}>
+                                                    <Button
+                                                        type="primary"
+                                                        htmlType="submit"
+                                                        block
+                                                        loading={syncing}
+                                                        icon={syncDone ? <CheckOutlined /> : <SyncOutlined />}
+                                                        style={syncDone ? { background: '#52c41a', borderColor: '#52c41a' } : {}}
+                                                    >
+                                                        {syncing ? '同步中…' : syncDone ? '已同步' : '保存配置'}
+                                                    </Button>
+                                                    <Text type="secondary" className="config-panel__inline-tip">
+                                                        仅回写 `paramValues`，不修改文档正文标签文本。
+                                                    </Text>
+                                                </Space>
+                                            </Form>
+                                        ),
+                                    },
+                                    {
+                                        key: 'expression',
+                                        label: '模板语法',
+                                        children: (
+                                            <div className="config-panel__code-wrap">
+                                                <Text className="config-panel__block-title">当前标签模板表达式</Text>
+                                                <pre className="config-panel__code">{currentRawExpression}</pre>
+                                                <Space direction="vertical" style={{ width: '100%' }}>
+                                                    <Button icon={<CodeOutlined />} block onClick={() => triggerConvert('export')}>
+                                                        导出当前文档模板语法
+                                                    </Button>
+                                                    <Button icon={<ReloadOutlined />} block onClick={() => setImportModalOpen(true)}>
+                                                        从原始语法恢复标签
+                                                    </Button>
+                                                </Space>
+                                            </div>
+                                        ),
+                                    },
+                                    {
+                                        key: 'meta',
+                                        label: '标签信息',
+                                        children: (
+                                            <div className="config-panel__meta">
+                                                <Text className="config-panel__block-title">当前标签元数据</Text>
+                                                <pre className="config-panel__code">{JSON.stringify(activeTag, null, 2)}</pre>
+                                                <Button danger block icon={<DeleteOutlined />} onClick={handleRemoveCurrent}>
+                                                    删除当前标签
+                                                </Button>
+                                            </div>
+                                        ),
+                                    },
+                                ]}
+                            />
                         </>
                     ) : (
                         <>
                             <Empty
                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                description={<Text type="secondary" style={{ fontSize: 12 }}>点击文档中的指标标签<br />即可在此配置参数</Text>}
-                                style={{ marginTop: 80 }}
+                                description={(
+                                    <Text type="secondary" style={{ fontSize: 12 }}>
+                                        点击文档中的指标标签
+                                        <br />
+                                        即可在此查看参数配置与模板语法
+                                    </Text>
+                                )}
+                                className="config-panel__empty"
                             />
 
-                            {knownTags.length > 0 && (
-                                <Card size="small" style={{ marginTop: 24 }} title={`文档标签快照 (${knownTags.length})`}>
-                                    <pre style={{ margin: 0, fontSize: 10, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                                        {JSON.stringify(knownTags, null, 2)}
-                                    </pre>
-                                </Card>
-                            )}
+                            <Card className="config-panel__placeholder" bodyStyle={{ padding: 14 }}>
+                                <Text className="config-panel__block-title">联调快照</Text>
+                                <pre className="config-panel__code">
+                                    {knownTags.length > 0 ? JSON.stringify(knownTags, null, 2) : '当前还没有读取到文档标签快照。'}
+                                </pre>
+                            </Card>
                         </>
                     )}
                 </Sider>
             </Layout>
 
             <Modal
-                title="原始模板语法"
+                title={
+                    pendingConvertAction === 'preview'
+                        ? '预览前模板语法'
+                        : pendingConvertAction === 'save'
+                            ? '保存前模板语法'
+                            : '原始模板语法'
+                }
                 open={rawModalOpen}
                 onCancel={() => setRawModalOpen(false)}
                 footer={null}
@@ -470,7 +637,7 @@ const App = () => {
                 width={760}
             >
                 <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-                    当前实现会按表达式顺序插入可视化标签，供插件协议和样式联调使用。
+                    当前实现会按表达式顺序插入可视化标签，便于联调原始模板和编辑态标签之间的互转。
                 </Text>
                 <TextArea rows={12} value={importSource} onChange={(event) => setImportSource(event.target.value)} />
             </Modal>
