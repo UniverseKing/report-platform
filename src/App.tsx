@@ -139,6 +139,9 @@ const App = () => {
     const [form] = Form.useForm<FormValues>();
     const [messageApi, contextHolder] = message.useMessage();
     const [activeTag, setActiveTag] = useState<TagData | null>(null);
+    const [draggingIndicator, setDraggingIndicator] = useState<Indicator | null>(null);
+    const [dropActive, setDropActive] = useState(false);
+    const [dropBlocked, setDropBlocked] = useState(false);
     const [inserting, setInserting] = useState(false);
     const [syncing, setSyncing] = useState(false);
     const [syncDone, setSyncDone] = useState(false);
@@ -163,6 +166,9 @@ const App = () => {
 
     const handleInsertDone = useCallback((data: TagData) => {
         setInserting(false);
+        setDraggingIndicator(null);
+        setDropActive(false);
+        setDropBlocked(false);
         messageApi.success(`已插入「${INDICATOR_MAP[data.code]?.name ?? data.code}」指标标签`);
     }, [messageApi]);
 
@@ -241,6 +247,9 @@ const App = () => {
     const handlePluginError = useCallback((error: PluginError) => {
         setInserting(false);
         setSyncing(false);
+        setDraggingIndicator(null);
+        setDropActive(false);
+        setDropBlocked(false);
         messageApi.error(`${error.action}: ${error.message}`);
         if (error.detail) {
             console.warn('[PluginError]', error.detail);
@@ -306,6 +315,53 @@ const App = () => {
             field: null,
             paramValues: {},
         });
+    };
+
+    const handleDragStart = (event: React.DragEvent<HTMLElement>, item: Indicator) => {
+        event.dataTransfer.effectAllowed = 'copy';
+        event.dataTransfer.setData('text/plain', item.code);
+        setDraggingIndicator(item);
+        setDropBlocked(!isReady);
+        setDropActive(false);
+    };
+
+    const handleDragEnd = () => {
+        setDraggingIndicator(null);
+        setDropActive(false);
+        setDropBlocked(false);
+    };
+
+    const handleEditorDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        if (!draggingIndicator) return;
+
+        if (dropBlocked) {
+            event.dataTransfer.dropEffect = 'none';
+            setDropActive(false);
+            return;
+        }
+
+        event.dataTransfer.dropEffect = 'copy';
+        setDropActive(true);
+    };
+
+    const handleEditorDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setDropActive(false);
+        }
+    };
+
+    const handleEditorDrop = (event: React.DragEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        const item = draggingIndicator;
+
+        setDropActive(false);
+
+        if (!item || dropBlocked) {
+            return;
+        }
+
+        handleInsert(item);
     };
 
     const handleSave = async () => {
@@ -439,12 +495,15 @@ const App = () => {
                                     dataSource={items}
                                     split={false}
                                     renderItem={(item) => (
-                                        <List.Item className="indicator-list-item" onMouseDown={(event) => event.preventDefault()}>
+                                        <List.Item className="indicator-list-item">
                                             <Card
                                                 size="small"
                                                 hoverable
                                                 className="indicator-card"
                                                 bodyStyle={{ padding: 12 }}
+                                                draggable
+                                                onDragStart={(event) => handleDragStart(event, item)}
+                                                onDragEnd={handleDragEnd}
                                                 onClick={() => handleInsert(item)}
                                             >
                                                 <div className="indicator-card__row">
@@ -482,7 +541,31 @@ const App = () => {
 
                 <Content className="editor-content">
                     <div className="editor-content__canvas">
-                        <Editor onReady={initConnector} />
+                        <div className="editor-content__canvas-inner">
+                            <Editor onReady={initConnector} />
+                        </div>
+                        <div
+                            className={[
+                                'editor-content__drop-layer',
+                                draggingIndicator ? 'editor-content__drop-layer--visible' : '',
+                                dropActive ? 'editor-content__drop-layer--active' : '',
+                                dropBlocked ? 'editor-content__drop-layer--blocked' : '',
+                            ].filter(Boolean).join(' ')}
+                            onDragOver={handleEditorDragOver}
+                            onDragLeave={handleEditorDragLeave}
+                            onDrop={handleEditorDrop}
+                        >
+                            {draggingIndicator && (
+                                <div className="editor-content__drop-hint">
+                                    <Text strong className="editor-content__drop-title">
+                                        {dropBlocked ? '插件尚未就绪' : `释放鼠标，插入「${draggingIndicator.name}」`}
+                                    </Text>
+                                    <Text className="editor-content__drop-text">
+                                        {dropBlocked ? '等待插件握手完成后再进行拖拽插入。' : '宿主捕获 drop 事件后会通过现有 insertIndicator 协议交给插件在光标位置插入。'}
+                                    </Text>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </Content>
 
