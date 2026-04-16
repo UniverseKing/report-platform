@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 
 interface EditorProps {
-    onReady: (instance: any) => void;
+    onReady: (instance: OnlyOfficeEditorInstance) => void;
 }
 
 const Editor: React.FC<EditorProps> = ({ onReady }) => {
-    const editorInstanceRef = useRef<any>(null);
+    const editorInstanceRef = useRef<OnlyOfficeEditorInstance | null>(null);
 
     useEffect(() => {
         // 文档地址和插件配置地址都需要被 OnlyOffice 编辑器侧访问，
@@ -65,7 +65,7 @@ const Editor: React.FC<EditorProps> = ({ onReady }) => {
         };
 
         try {
-            editorInstanceRef.current = new (window as any).DocsAPI.DocEditor("editor-container", config);
+            editorInstanceRef.current = new window.DocsAPI.DocEditor("editor-container", config);
         } catch (err) {
             console.error("OnlyOffice 初始化脚本报错:", err);
         }

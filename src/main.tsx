@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ConfigProvider } from 'antd'
 import './index.css'
 import App from './App'
 import { runDiagnostics } from './utils/diagnostics'
@@ -9,6 +10,8 @@ runDiagnostics();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ConfigProvider wave={{ disabled: true }}>
+      <App />
+    </ConfigProvider>
   </StrictMode>,
 )
