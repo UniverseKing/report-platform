@@ -24,6 +24,17 @@ interface Indicator {
     unit: string;
 }
 
+interface DropPointPayload {
+    clientX: number;
+    clientY: number;
+    editorLeft: number;
+    editorTop: number;
+    editorWidth: number;
+    editorHeight: number;
+    relativeX: number;
+    relativeY: number;
+}
+
 type InputType = 'select' | 'multiselect' | 'text' | 'textarea' | 'number' | 'switch' | 'color';
 type ConvertAction = 'export' | 'preview' | 'save';
 
@@ -54,6 +65,7 @@ const MOCK_INDICATORS: Indicator[] = [
 ];
 
 const INDICATOR_MAP: Record<string, Indicator> = Object.fromEntries(MOCK_INDICATORS.map((item) => [item.code, item]));
+const DRAG_SYNC_INTERVAL = 40;
 
 const PARAM_DEFINITIONS: Record<string, ParamDef[]> = {
     JK4816: [
@@ -140,6 +152,7 @@ const App = () => {
     const [messageApi, contextHolder] = message.useMessage();
     const [activeTag, setActiveTag] = useState<TagData | null>(null);
     const [draggingIndicator, setDraggingIndicator] = useState<Indicator | null>(null);
+    const [trackingDropPoint, setTrackingDropPoint] = useState<DropPointPayload | null>(null);
     const [dropActive, setDropActive] = useState(false);
     const [dropBlocked, setDropBlocked] = useState(false);
     const [inserting, setInserting] = useState(false);
@@ -155,6 +168,15 @@ const App = () => {
     const [pendingConvertAction, setPendingConvertAction] = useState<ConvertAction>('export');
 
     const activeTagRef = useRef<TagData | null>(null);
+    const lastDragSyncRef = useRef(0);
+
+    const clearDragTracking = useCallback(() => {
+        setDraggingIndicator(null);
+        setTrackingDropPoint(null);
+        setDropActive(false);
+        setDropBlocked(false);
+        lastDragSyncRef.current = 0;
+    }, []);
 
     const resetSelection = useCallback(() => {
         activeTagRef.current = null;
@@ -166,11 +188,9 @@ const App = () => {
 
     const handleInsertDone = useCallback((data: TagData) => {
         setInserting(false);
-        setDraggingIndicator(null);
-        setDropActive(false);
-        setDropBlocked(false);
+        clearDragTracking();
         messageApi.success(`已插入「${INDICATOR_MAP[data.code]?.name ?? data.code}」指标标签`);
-    }, [messageApi]);
+    }, [clearDragTracking, messageApi]);
 
     const handleTagSelected = useCallback((tagData: TagData) => {
         const indicator = INDICATOR_MAP[tagData.code];
@@ -247,14 +267,12 @@ const App = () => {
     const handlePluginError = useCallback((error: PluginError) => {
         setInserting(false);
         setSyncing(false);
-        setDraggingIndicator(null);
-        setDropActive(false);
-        setDropBlocked(false);
+        clearDragTracking();
         messageApi.error(`${error.action}: ${error.message}`);
         if (error.detail) {
             console.warn('[PluginError]', error.detail);
         }
-    }, [messageApi]);
+    }, [clearDragTracking, messageApi]);
 
     const { initConnector, send, isReady } = useConnector({
         onTagSelected: handleTagSelected,
@@ -320,16 +338,89 @@ const App = () => {
     const handleDragStart = (event: React.DragEvent<HTMLElement>, item: Indicator) => {
         event.dataTransfer.effectAllowed = 'copy';
         event.dataTransfer.setData('text/plain', item.code);
+        
+        // 创建一个透明的空节点作为拖拽图像，彻底消除任何浏览器的默认占位图（如灰色小圆球）
+        const dragIcon = document.createElement('div');
+        dragIcon.style.width = '1px';
+        dragIcon.style.height = '1px';
+        dragIcon.style.opacity = '0';
+        document.body.appendChild(dragIcon);
+        event.dataTransfer.setDragImage(dragIcon, 0, 0);
+        
+        // 拖拽启动后立即移除节点，避免污染 DOM
+        setTimeout(() => {
+            if (dragIcon.parentNode) {
+                document.body.removeChild(dragIcon);
+            }
+        }, 0);
+
         setDraggingIndicator(item);
+        setTrackingDropPoint(null);
         setDropBlocked(!isReady);
         setDropActive(false);
     };
 
     const handleDragEnd = () => {
-        setDraggingIndicator(null);
-        setDropActive(false);
-        setDropBlocked(false);
+        clearDragTracking();
     };
+
+    const buildDropPoint = useCallback((event: React.DragEvent<HTMLDivElement>): DropPointPayload => {
+        const canvasRect = event.currentTarget.getBoundingClientRect();
+
+        return {
+            clientX: event.clientX,
+            clientY: event.clientY,
+            editorLeft: canvasRect.left,
+            editorTop: canvasRect.top,
+            editorWidth: canvasRect.width,
+            editorHeight: canvasRect.height,
+            // 恢复直接计算，准星将与鼠标绝对重合
+            relativeX: canvasRect.width ? (event.clientX - canvasRect.left) / canvasRect.width : 0.5,
+            relativeY: canvasRect.height ? (event.clientY - canvasRect.top) / canvasRect.height : 0.5,
+        };
+    }, []);
+
+    const syncDropPosition = useCallback((nextPoint: DropPointPayload) => {
+        const now = Date.now();
+        if (now - lastDragSyncRef.current < DRAG_SYNC_INTERVAL) {
+            return;
+        }
+
+        lastDragSyncRef.current = now;
+        setTrackingDropPoint(nextPoint);
+        send('updateDropPosition', nextPoint);
+    }, [send]);
+
+    const syncDropPositionImmediately = useCallback((nextPoint: DropPointPayload) => {
+        lastDragSyncRef.current = Date.now();
+        setTrackingDropPoint(nextPoint);
+        send('updateDropPosition', nextPoint);
+    }, [send]);
+
+    const buildIndicatorPayload = useCallback((item: Indicator) => ({
+        code: item.code,
+        name: item.name,
+        type: item.type,
+        field: null,
+        paramValues: {},
+    }), []);
+
+    const handleInsertByTrackedPoint = useCallback((item: Indicator) => {
+        setInserting(true);
+        send('insertIndicatorAtTrackedPoint', {
+            indicator: buildIndicatorPayload(item),
+        });
+    }, [buildIndicatorPayload, send]);
+
+    const isDropPointChanged = useCallback((current: DropPointPayload | null, next: DropPointPayload) => {
+        if (!current) {
+            return true;
+        }
+
+        // 阈值调低一点，让光标跟随更平滑（约 2px 精度）
+        return Math.abs(current.relativeX - next.relativeX) > 0.002 ||
+            Math.abs(current.relativeY - next.relativeY) > 0.002;
+    }, []);
 
     const handleEditorDragOver = (event: React.DragEvent<HTMLDivElement>) => {
         event.preventDefault();
@@ -343,6 +434,11 @@ const App = () => {
 
         event.dataTransfer.dropEffect = 'copy';
         setDropActive(true);
+
+        const nextPoint = buildDropPoint(event);
+        if (isDropPointChanged(trackingDropPoint, nextPoint)) {
+            syncDropPosition(nextPoint);
+        }
     };
 
     const handleEditorDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
@@ -361,7 +457,9 @@ const App = () => {
             return;
         }
 
-        handleInsert(item);
+        const dropPoint = buildDropPoint(event);
+        syncDropPositionImmediately(dropPoint);
+        handleInsertByTrackedPoint(item);
     };
 
     const handleSave = async () => {
@@ -556,14 +654,38 @@ const App = () => {
                             onDrop={handleEditorDrop}
                         >
                             {draggingIndicator && (
-                                <div className="editor-content__drop-hint">
-                                    <Text strong className="editor-content__drop-title">
-                                        {dropBlocked ? '插件尚未就绪' : `释放鼠标，插入「${draggingIndicator.name}」`}
-                                    </Text>
-                                    <Text className="editor-content__drop-text">
-                                        {dropBlocked ? '等待插件握手完成后再进行拖拽插入。' : '宿主捕获 drop 事件后会通过现有 insertIndicator 协议交给插件在光标位置插入。'}
-                                    </Text>
-                                </div>
+                                <>
+                                    {trackingDropPoint && (
+                                        <>
+                                            {/* 十字准星线 */}
+                                            <div
+                                                className="editor-content__crosshair-h"
+                                                style={{ top: trackingDropPoint.clientY - trackingDropPoint.editorTop }}
+                                            />
+                                            <div
+                                                className="editor-content__crosshair-v"
+                                                style={{ left: trackingDropPoint.clientX - trackingDropPoint.editorLeft }}
+                                            />
+                                            <div
+                                                className="editor-content__crosshair-center"
+                                                style={{
+                                                    left: trackingDropPoint.clientX - trackingDropPoint.editorLeft,
+                                                    top: trackingDropPoint.clientY - trackingDropPoint.editorTop
+                                                }}
+                                            />
+                                            {/* 跟随标签预览 */}
+                                            <div
+                                                className="editor-content__drag-preview"
+                                                style={{
+                                                    left: trackingDropPoint.clientX - trackingDropPoint.editorLeft,
+                                                    top: trackingDropPoint.clientY - trackingDropPoint.editorTop
+                                                }}
+                                            >
+                                                {draggingIndicator.name}
+                                            </div>
+                                        </>
+                                    )}
+                                </>
                             )}
                         </div>
                     </div>

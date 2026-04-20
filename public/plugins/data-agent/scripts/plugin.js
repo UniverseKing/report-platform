@@ -46,6 +46,34 @@
                 });
                 break;
 
+            case "insertIndicatorAtPoint":
+                contentControl.insertAtPoint(data, function (error, meta) {
+                    if (error) {
+                        replyError(error);
+                        return;
+                    }
+                    reply("insertDone", meta);
+                });
+                break;
+
+            case "updateDropPosition":
+                contentControl.updateTrackedDropPosition(data, function (error) {
+                    if (error) {
+                        replyError(error);
+                    }
+                });
+                break;
+
+            case "insertIndicatorAtTrackedPoint":
+                contentControl.insertAtTrackedPoint(data, function (error, meta) {
+                    if (error) {
+                        replyError(error);
+                        return;
+                    }
+                    reply("insertDone", meta);
+                });
+                break;
+
             case "updateParams":
                 contentControl.updateTag(data, function (error, meta) {
                     if (error) {

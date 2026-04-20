@@ -35,6 +35,11 @@
         }
     };
 
+    var trackedDropState = {
+        lastPoint: null,
+        hasTrackedPosition: false
+    };
+
     // 对未知类型兜底为 normal，避免因为样式缺失导致插入失败。
     function getStyle(type) {
         return STYLE_MAP[type] || STYLE_MAP.normal;
@@ -174,6 +179,107 @@
         });
     }
 
+    // 位置优先插入
+    function insertAtPoint(payload, callback) {
+        if (!withPlugin(callback)) {
+            return;
+        }
+
+        var indicator = payload && payload.indicator ? payload.indicator : null;
+        var dropPoint = payload && payload.dropPoint ? payload.dropPoint : null;
+
+        if (!indicator) {
+            callback(validator.buildError("insertIndicatorAtPoint", "缺少指标数据"));
+            return;
+        }
+
+        tryMoveToDropPoint(dropPoint, function () {
+            insert(indicator, callback);
+        });
+    }
+
+    /**
+     * 持续同步宿主发来的鼠标位置，并通知编辑器更新原生的跟随光标。
+     * @param {Object} dropPoint 包含 clientX, clientY 等坐标信息的对象
+     * @param {Function} callback 回调函数
+     */
+    function updateTrackedDropPosition(dropPoint, callback) {
+        if (!withPlugin(callback)) {
+            return;
+        }
+
+        trackedDropState.lastPoint = dropPoint || null;
+
+        tryMoveToDropPoint(dropPoint, function (moved) {
+            trackedDropState.hasTrackedPosition = !!moved;
+            callback(null);
+        });
+    }
+
+    /**
+     * 使用 ONLYOFFICE 官方原生外部拖拽事件 (OnDropEvent: onbeforedrop)
+     * 通知编辑器底层排版引擎处理坐标，它会自动计算页边距、滚动条并显示一根闪烁的竖线光标。
+     */
+    function tryMoveToDropPoint(dropPoint, callback) {
+        if (!dropPoint || typeof dropPoint.clientX !== "number" || typeof dropPoint.clientY !== "number") {
+            callback(false);
+            return;
+        }
+
+        // 计算相对于 ONLYOFFICE 编辑器容器 (iframe) 左上角的相对坐标
+        var x = dropPoint.clientX - dropPoint.editorLeft;
+        var y = dropPoint.clientY - dropPoint.editorTop;
+
+        // 发送 onbeforedrop 模拟拖动中的状态，触发内部光标随动
+        window.Asc.plugin.executeMethod("OnDropEvent", [{
+            type: "onbeforedrop",
+            x: x,
+            y: y
+        }], function () {
+            callback(true);
+        });
+    }
+
+    /**
+     * 在用户松开鼠标时调用：锁定最终光标位置，并执行实际的指标插入动作。
+     */
+    function insertAtTrackedPoint(payload, callback) {
+        if (!withPlugin(callback)) {
+            return;
+        }
+
+        var indicator = payload && payload.indicator ? payload.indicator : null;
+        if (!indicator) {
+            callback(validator.buildError("insertIndicatorAtTrackedPoint", "缺少指标数据"));
+            return;
+        }
+
+        if (!trackedDropState.lastPoint) {
+            // 如果没有追踪到有效坐标，降级到在当前默认光标处插入
+            insert(indicator, callback);
+            return;
+        }
+
+        var dropPoint = trackedDropState.lastPoint;
+        var x = dropPoint.clientX - dropPoint.editorLeft;
+        var y = dropPoint.clientY - dropPoint.editorTop;
+
+        // 1. 发送 ondrop 事件，通知编辑器拖拽结束，锁定刚刚跟随的光标落点
+        window.Asc.plugin.executeMethod("OnDropEvent", [{
+            type: "ondrop",
+            x: x,
+            y: y
+        }], function () {
+            // 2. 然后在已确立的光标位置处，执行实际的内容控件（ContentControl）插入
+            insert(indicator, function (error, meta) {
+                if (!error) {
+                    resetTrackedDropState();
+                }
+                callback(error, meta);
+            });
+        });
+    }
+
     // 获取当前点击位置是否命中了我们的标签。
     // 如果命中，则把 Tag 解析成宿主可直接使用的结构化元数据。
     function getCurrentTag(callback) {
@@ -271,6 +377,9 @@
     agent.contentControl = {
         STYLE_MAP: STYLE_MAP,
         insert: insert,
+        insertAtPoint: insertAtPoint,
+        updateTrackedDropPosition: updateTrackedDropPosition,
+        insertAtTrackedPoint: insertAtTrackedPoint,
         getCurrentTag: getCurrentTag,
         getAllTags: getAllTags,
         updateTag: updateTag,
